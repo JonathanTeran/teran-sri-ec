@@ -2,6 +2,12 @@
 
 All notable changes to `teran-sri-ec` will be documented in this file.
 
+## [Sin publicar]
+
+### Fixed — contraseña incorrecta del .p12 que a veces salía como error de PHP
+
+- `CertificateLoader::loadViaOpensslCli()`: si el binario `openssl` termina sin leer la contraseña (OpenSSL 1.1 ante `-legacy`), `fwrite()` avisaba «Broken pipe» y, en frameworks que convierten los avisos en excepciones (Laravel), se perdía la `CertificateException`. Ahora decide el código de salida del proceso.
+
 ## [2.4.2] - 2026-10-13
 
 ### Fixed — razón social y direcciones con paréntesis rechazadas por el XSD local

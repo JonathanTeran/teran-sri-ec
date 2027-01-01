@@ -93,4 +93,43 @@ class CertificateLoaderTest extends TestCase
             );
         }
     }
+
+    /**
+     * Un openssl que termina sin leer la contraseña (OpenSSL 1.1 ante `-legacy`)
+     * deja la tubería rota: es «no se pudo descifrar», no un error de PHP. La
+     * contraseña larga llena el buffer y hace que pase siempre, no a veces.
+     */
+    public function testOpensslQueCierraSinLeerLaClaveEsClaveIncorrecta(): void
+    {
+        $bin = (string) tempnam(sys_get_temp_dir(), 'fake_openssl_');
+        file_put_contents($bin, "#!/bin/sh\nexit 1\n");
+        chmod($bin, 0700);
+
+        $loader = new CertificateLoader();
+        (new \ReflectionProperty($loader, 'resolvedBinary'))->setValue($loader, $bin);
+
+        // Como Laravel, que vuelve excepción cada aviso no silenciado.
+        $avisos = [];
+        $nivel = error_reporting(E_ALL);
+        set_error_handler(static function (int $level, string $message) use (&$avisos): bool {
+            if ((error_reporting() & $level) !== 0) {
+                $avisos[] = $message;
+            }
+            return true;
+        });
+
+        $error = null;
+        try {
+            $loader->loadViaOpensslCli('no importa', str_repeat('x', 300000));
+        } catch (CertificateException $e) {
+            $error = $e;
+        } finally {
+            restore_error_handler();
+            error_reporting($nivel);
+            unlink($bin);
+        }
+
+        $this->assertNotNull($error);
+        $this->assertSame([], $avisos);
+    }
 }

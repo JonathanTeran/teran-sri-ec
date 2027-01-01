@@ -108,7 +108,9 @@ final class CertificateLoader
             return null;
         }
 
-        fwrite($pipes[0], $password . "\n");
+        // Un openssl que termina sin leer la clave (1.1 no conoce `-legacy`) rompe la
+        // tubería: no es un error de PHP, lo que vale es su código de salida.
+        @fwrite($pipes[0], $password . "\n");
         fclose($pipes[0]);
         $stdout = stream_get_contents($pipes[1]);
         fclose($pipes[1]);
